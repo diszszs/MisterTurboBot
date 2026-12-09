@@ -94,7 +94,7 @@ pytest.ini              pythonpath = .
   - `docker-compose.yml` ตัด local `db` service ออก เหลือ `bot` เดี่ยว อ่าน `DATABASE_URL` (Neon) จาก `.env`
   - ตั้ง GitHub Secret `DATABASE_URL` แล้ว (ให้ GitHub Actions ต่อ Neon ได้)
   - Neon จะ sleep เมื่อ idle แล้วตื่นตอนมี query → โค้ด `_connect()` มี retry รองรับ
-- ⬜ **ถัดไป:** ฟีเจอร์ reminders เป็น GitHub Actions cron ที่เช็ก Neon ทุก N นาที แล้วยิงเตือน (ทำงาน 24ชม. โดยไม่ต้องเปิดแล็ปท็อป)
+- ✅ **ฟีเจอร์ reminders เสร็จแล้ว:** workflow `reminders.yml` (cron ทุก 15 นาที) รัน `send_reminders.py` เช็ก Neon แล้วยิงเตือน — ทดสอบจาก GitHub Actions จริงแล้ว ทำงาน 24ชม.โดยไม่ต้องเปิดแล็ปท็อป
 - ⬜ (ทางเลือกอนาคต) ถ้ายอมผูกบัตร/ใช้ virtual debit ค่อยทำ Terraform + VM จริงเพื่อโชว์พอร์ต IaC
 - หมายเหตุ: บอทโต้ตอบ (`/expense` ฯลฯ) ยังรันบนแล็ปท็อปผ่าน Docker — แต่ตอนนี้ข้อมูลอยู่บน cloud แล้ว ย้าย host เมื่อไรก็ไม่หาย
 
@@ -106,7 +106,7 @@ pytest.ini              pythonpath = .
 บอทนี้จะเป็น "ผู้ช่วยส่วนตัว" ไม่ใช่แค่บอทอากาศ ผู้ใช้อยากได้ 4 อย่าง:
 1. 🌤️ **แจ้งอากาศ + PM2.5 ทุกเช้า** — ✅ เสร็จ (GitHub Actions cron)
 2. 💸 **แจ้งรายจ่ายประจำเดือน** — ✅ เสร็จ (2026-12-09): `/expense <เงิน> <หมวด>` บันทึกลง PostgreSQL, `/summary` สรุปเดือนปัจจุบัน (รวม + 5 อันดับตามหมวด) ดู `bot/expenses.py`
-3. ✅ **เตือนเรื่องที่ต้องทำ (reminders)** — ⬜ ยังไม่ทำ: เก็บรายการ + เวลา แล้วเช็กตาม schedule → ต้องมี scheduler
+3. ✅ **เตือนเรื่องที่ต้องทำ (reminders)** — ✅ เสร็จ (2026-12-09): `/remind 14:30 กินยา` หรือ `/remind 10/12 09:00 ประชุม` เก็บลง Neon; `send_reminders.py` + workflow `reminders.yml` (cron ทุก 15 นาที) ยิงเตือนที่ถึงเวลา → ทำงาน 24ชม.แม้ปิดแล็ปท็อป (ทดสอบจาก GitHub Actions จริงแล้ว); `/reminds` ดู, `/delremind <id>` ลบ
 4. 🛒 **แจ้งเตือนเมื่อสินค้าที่อยากซื้อลดราคา** — ⬜ ยังไม่ทำ: เก็บลิงก์/ราคาเป้าหมาย + ดึงราคามาเทียบตาม schedule
 
 **แนวทางสถาปัตยกรรม:** ฟีเจอร์ 2–4 ต้องเก็บ state → ตรงนี้คือจุดที่ **PostgreSQL** เข้ามา (สอดคล้อง DevOps roadmap: อีก container หนึ่ง, มี volume, backup) และต้องมี "scheduled job" (เริ่มจาก GitHub Actions cron → ภายหลังเป็น CronJob บน Kubernetes) แยกโค้ดเป็น handler ต่อคำสั่ง (`/expense`, `/remind`, `/watch`) เพื่อให้เพิ่มทีละตัวได้
