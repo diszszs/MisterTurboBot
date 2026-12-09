@@ -27,8 +27,11 @@ class TelegramClient:
         # because its text embeds the request URL (and therefore the token).
         raise RuntimeError(f"Telegram {method} failed after {self.max_retries} network retries") from None
 
-    def send_message(self, chat_id: int | str, text: str) -> dict:
-        return self._call("sendMessage", {"chat_id": chat_id, "text": text})
+    def send_message(self, chat_id: int | str, text: str, parse_mode: str | None = None) -> dict:
+        params = {"chat_id": chat_id, "text": text}
+        if parse_mode:
+            params["parse_mode"] = parse_mode  # เช่น "HTML" เพื่อใช้ <pre> ให้เป็น monospace
+        return self._call("sendMessage", params)
 
     def get_updates(self, offset: int | None = None, wait: int = 30) -> list[dict]:
         """Long polling: Telegram holds the request up to `wait` seconds until a message arrives."""

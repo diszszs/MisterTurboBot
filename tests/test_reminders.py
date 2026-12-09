@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from bot.reminders import TZ, format_reminder_list, parse_remind, thai_time
+from bot.reminders import TZ, format_calendar, format_reminder_list, parse_remind, thai_time
 
 NOW = datetime(2026, 12, 9, 10, 0, tzinfo=TZ)  # 9 ธ.ค. 2026 เวลา 10:00 ไทย
 
@@ -52,3 +52,30 @@ def test_format_reminder_list_with_rows():
     rows = [(3, datetime(2026, 12, 10, 9, 0, tzinfo=TZ), "ประชุม")]
     text = format_reminder_list(rows)
     assert "#3" in text and "ประชุม" in text and "10/12 09:00" in text
+
+
+def test_format_calendar_marks_appointment_days():
+    reminders = [
+        (datetime(2026, 12, 9, 17, 15, tzinfo=TZ), "Test1"),
+        (datetime(2026, 12, 25, 9, 0, tzinfo=TZ), "คริสต์มาส"),
+    ]
+    text = format_calendar(2026, 12, reminders)
+    assert "ธันวาคม 2026" in text
+    assert "Su Mo Tu We Th Fr Sa" in text
+    assert " 9*" in text and "25*" in text   # วันที่มีนัดมี *
+    assert "10 " in text                      # วันที่ไม่มีนัดไม่มี *
+    assert "Test1" in text and "คริสต์มาส" in text
+    assert "9/12 17:15" in text
+
+
+def test_format_calendar_empty_month():
+    text = format_calendar(2026, 11, [])
+    assert "พฤศจิกายน 2026" in text
+    assert "ไม่มีนัดเดือนนี้" in text
+
+
+def test_format_calendar_ignores_other_months():
+    reminders = [(datetime(2027, 1, 5, 9, 0, tzinfo=TZ), "ปีหน้า")]
+    text = format_calendar(2026, 12, reminders)
+    assert "ไม่มีนัดเดือนนี้" in text
+    assert "ปีหน้า" not in text

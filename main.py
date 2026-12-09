@@ -1,7 +1,9 @@
 """Interactive bot: answers commands in Telegram. Runs until you press Ctrl+C."""
 
+import html
 import logging
 import time
+from datetime import datetime
 
 from bot.config import load_config
 from bot.expenses import (
@@ -17,10 +19,13 @@ from bot.expenses import (
     parse_id,
 )
 from bot.reminders import (
+    TZ,
     add_reminder,
     delete_reminder,
+    format_calendar,
     format_reminder_list,
     list_reminders,
+    month_reminders,
     parse_remind,
     thai_time,
 )
@@ -45,6 +50,7 @@ HELP = (
     "\n"
     "/remind <เวลา> <ข้อความ> – ตั้งเตือน (เช่น /remind 14:30 กินยา หรือ /remind 10/12 09:00 ประชุม)\n"
     "/reminds – ดูรายการเตือนที่รออยู่\n"
+    "/calendar – ดูปฏิทินเดือนนี้พร้อมวันที่มีนัด\n"
     "/delremind <id> – ลบรายการเตือน\n"
     "\n"
     "/help – ดูคำสั่งทั้งหมด"
@@ -156,6 +162,15 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
             log.exception("list_reminders failed")
             reply = "😢 ดึงรายการเตือนไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
         tg.send_message(chat_id, reply)
+    elif command in ("/calendar", "/ปฏิทิน"):
+        now = datetime.now(TZ)
+        try:
+            cal_text = format_calendar(now.year, now.month, month_reminders(chat_id, now.year, now.month))
+            # ส่งใน <pre> + parse_mode HTML เพื่อให้ตัวเลขเรียงตรงเป็น monospace
+            tg.send_message(chat_id, f"<pre>{html.escape(cal_text)}</pre>", parse_mode="HTML")
+        except Exception:
+            log.exception("calendar failed")
+            tg.send_message(chat_id, "😢 ดึงปฏิทินไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
     elif command in ("/delremind", "/ลบเตือน"):
         reminder_id = parse_id(text)
         if reminder_id is None:

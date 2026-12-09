@@ -1,5 +1,6 @@
 """ตั้งเตือนเรื่องที่ต้องทำ เก็บลง PostgreSQL แล้วให้ cron ยิงเตือนเมื่อถึงเวลา."""
 
+import calendar as _calendar
 import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -7,6 +8,11 @@ from zoneinfo import ZoneInfo
 from bot.db import connect as _connect
 
 TZ = ZoneInfo("Asia/Bangkok")
+
+THAI_MONTHS = [
+    "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+    "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
+]
 
 _TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")   # HH:MM 00:00–23:59
 _DATE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})$")           # DD/MM
@@ -80,6 +86,42 @@ def thai_time(dt: datetime) -> str:
     return dt.astimezone(TZ).strftime("%d/%m %H:%M")
 
 
+def format_calendar(year: int, month: int, reminders: list) -> str:
+    """วาดปฏิทินเดือนนั้นเป็นข้อความ (ไว้ส่งใน <pre> ให้เป็น monospace).
+
+    reminders: list ของ (remind_at tz-aware, message). วันที่มีนัดจะมี '*' กำกับ.
+    (เลขวันเป็น ASCII จึงเรียงตรงคอลัมน์ ส่วนหัวใช้ Su–Sa ให้ชิดกับเลข)
+    """
+    appt_days = {
+        r.astimezone(TZ).day
+        for r, _ in reminders
+        if r.astimezone(TZ).year == year and r.astimezone(TZ).month == month
+    }
+
+    lines = [f"📅 {THAI_MONTHS[month - 1]} {year}", "", "Su Mo Tu We Th Fr Sa"]
+    for week in _calendar.Calendar(firstweekday=6).monthdayscalendar(year, month):
+        cells = []
+        for day in week:
+            if day == 0:
+                cells.append("   ")
+            else:
+                cells.append(f"{day:2d}" + ("*" if day in appt_days else " "))
+        lines.append("".join(cells).rstrip())
+
+    lines += ["", "* = มีนัด", "🔖 นัดเดือนนี้:"]
+    month_appts = [
+        (r.astimezone(TZ), msg)
+        for r, msg in reminders
+        if r.astimezone(TZ).year == year and r.astimezone(TZ).month == month
+    ]
+    if not month_appts:
+        lines.append("(ไม่มีนัดเดือนนี้)")
+    else:
+        for local, msg in sorted(month_appts):
+            lines.append(f"{local.day:2d}/{local.month:02d} {local.strftime('%H:%M')}  {msg}")
+    return "\n".join(lines)
+
+
 def format_reminder_list(rows: list) -> str:
     """จัดข้อความรายการเตือน (แต่ละแถว: id, remind_at, message)."""
     if not rows:
@@ -113,6 +155,23 @@ def list_reminders(chat_id: int | str, limit: int = 20) -> list:
             LIMIT %s
             """,
             (int(chat_id), limit),
+        )
+        return cur.fetchall()
+
+
+def month_reminders(chat_id: int | str, year: int, month: int) -> list:
+    """นัดทั้งหมดของเดือนนั้น (ตามเวลาไทย) ไม่ว่าจะส่งแล้วหรือยัง — ใช้วาดปฏิทิน."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT remind_at, message
+            FROM reminders
+            WHERE chat_id = %s
+              AND EXTRACT(YEAR  FROM remind_at AT TIME ZONE 'Asia/Bangkok') = %s
+              AND EXTRACT(MONTH FROM remind_at AT TIME ZONE 'Asia/Bangkok') = %s
+            ORDER BY remind_at
+            """,
+            (int(chat_id), year, month),
         )
         return cur.fetchall()
 
