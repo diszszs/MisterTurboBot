@@ -1,6 +1,7 @@
+from datetime import datetime
 from decimal import Decimal
 
-from bot.expenses import format_summary, parse_expense
+from bot.expenses import format_list, format_summary, parse_expense, parse_id
 
 
 def test_parse_expense_basic():
@@ -41,3 +42,25 @@ def test_format_summary_with_rows():
     assert "450.50" in text
     assert "2 รายการ" in text
     assert "ข้าว" in text and "300.00" in text
+
+
+def test_parse_id():
+    assert parse_id("/delete 5") == 5
+    assert parse_id("/ลบ 42") == 42
+    assert parse_id("/delete") is None
+    assert parse_id("/delete abc") is None
+
+
+def test_format_list_empty():
+    assert "ยังไม่มีรายจ่าย" in format_list([])
+
+
+def test_format_list_with_rows():
+    rows = [
+        (7, Decimal("300"), "ข้าวมันไก่", datetime(2026, 12, 9, 8, 0)),
+        (6, Decimal("55"), "กาแฟ", datetime(2026, 12, 8, 9, 0)),
+    ]
+    text = format_list(rows)
+    assert "#7" in text and "ข้าวมันไก่" in text and "300.00" in text
+    assert "#6" in text and "กาแฟ" in text
+    assert "09/12" in text  # วันที่แบบ dd/mm

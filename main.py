@@ -4,7 +4,18 @@ import logging
 import time
 
 from bot.config import load_config
-from bot.expenses import add_expense, format_summary, init_db, monthly_summary, parse_expense
+from bot.expenses import (
+    add_expense,
+    delete_expense,
+    delete_last_expense,
+    format_list,
+    format_summary,
+    init_db,
+    list_expenses,
+    monthly_summary,
+    parse_expense,
+    parse_id,
+)
 from bot.telegram import TelegramClient
 from bot.weather import get_report
 
@@ -18,6 +29,9 @@ HELP = (
     "คำสั่งที่ใช้ได้:\n"
     "/weather – ดูสภาพอากาศและค่าฝุ่นตอนนี้\n"
     "/expense <เงิน> <รายละเอียด> – บันทึกรายจ่าย (เช่น /expense 120 ข้าวมันไก่)\n"
+    "/list – ดูรายจ่ายล่าสุดเดือนนี้ (พร้อม id)\n"
+    "/delete <id> – ลบรายการที่พิมพ์ผิด\n"
+    "/undo – ลบรายการล่าสุด (เผื่อเพิ่งพิมพ์ผิด)\n"
     "/summary – สรุปรายจ่ายเดือนนี้\n"
     "/help – ดูคำสั่งทั้งหมด"
 )
@@ -58,6 +72,37 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
         except Exception:
             log.exception("add_expense failed")
             tg.send_message(chat_id, "😢 บันทึกรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+    elif command in ("/list", "/รายการ"):
+        try:
+            tg.send_message(chat_id, format_list(list_expenses(chat_id)))
+        except Exception:
+            log.exception("list_expenses failed")
+            tg.send_message(chat_id, "😢 ดึงรายการไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+    elif command in ("/delete", "/ลบ"):
+        expense_id = parse_id(text)
+        if expense_id is None:
+            tg.send_message(chat_id, "วิธีใช้: /delete <id>\nดู id ได้จาก /list")
+            return
+        try:
+            deleted = delete_expense(chat_id, expense_id)
+            if deleted:
+                tg.send_message(chat_id, f"🗑️ ลบรายการ #{expense_id} แล้วครับ")
+            else:
+                tg.send_message(chat_id, f"ไม่พบรายการ #{expense_id} (ดู id จาก /list)")
+        except Exception:
+            log.exception("delete_expense failed")
+            tg.send_message(chat_id, "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+    elif command in ("/undo", "/แก้"):
+        try:
+            row = delete_last_expense(chat_id)
+            if row:
+                amount, note = row
+                tg.send_message(chat_id, f"↩️ ลบรายการล่าสุดแล้ว: {amount:,.2f} บาท – {note}\nพิมพ์ใหม่ได้เลยครับ")
+            else:
+                tg.send_message(chat_id, "ยังไม่มีรายการให้ลบครับ")
+        except Exception:
+            log.exception("delete_last_expense failed")
+            tg.send_message(chat_id, "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
     elif command in ("/summary", "/สรุป"):
         try:
             month, total, count, rows = monthly_summary(chat_id)

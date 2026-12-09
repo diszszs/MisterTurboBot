@@ -66,6 +66,28 @@ def parse_expense(text: str) -> tuple[Decimal, str] | None:
     return amount, note
 
 
+def parse_id(text: str) -> int | None:
+    """แปลง '/delete 5' -> 5. คืน None ถ้าไม่มีเลขหรือไม่ใช่จำนวนเต็ม."""
+    parts = text.split()
+    if len(parts) < 2:
+        return None
+    try:
+        return int(parts[1])
+    except ValueError:
+        return None
+
+
+def format_list(rows: list) -> str:
+    """จัดข้อความรายการรายจ่าย (แต่ละแถว: id, amount, note, created_at)."""
+    if not rows:
+        return "📭 ยังไม่มีรายจ่ายในเดือนนี้ครับ"
+    lines = ["📋 รายจ่ายล่าสุดเดือนนี้ (ลบด้วย /delete <id>):", ""]
+    for expense_id, amount, note, created_at in rows:
+        day = created_at.strftime("%d/%m")
+        lines.append(f"#{expense_id} • {amount:,.2f} บาท – {note} ({day})")
+    return "\n".join(lines)
+
+
 def format_summary(month: int, total: Decimal, count: int, rows: list[tuple[str, Decimal]]) -> str:
     """จัดข้อความสรุปรายจ่ายของเดือน."""
     name = THAI_MONTHS[month - 1]
@@ -91,6 +113,52 @@ def add_expense(chat_id: int | str, amount: Decimal, note: str) -> None:
             (int(chat_id), amount, note),
         )
         conn.commit()
+
+
+def list_expenses(chat_id: int | str, limit: int = 10) -> list:
+    """คืนรายจ่ายล่าสุดของเดือนนี้ (id, amount, note, created_at) ใหม่สุดก่อน."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, amount, note, created_at
+            FROM expenses
+            WHERE chat_id = %s
+              AND date_trunc('month', created_at) = date_trunc('month', now())
+            ORDER BY id DESC
+            LIMIT %s
+            """,
+            (int(chat_id), limit),
+        )
+        return cur.fetchall()
+
+
+def delete_expense(chat_id: int | str, expense_id: int) -> int:
+    """ลบรายการตาม id (เฉพาะของ chat_id นั้น). คืนจำนวนแถวที่ถูกลบ (0 = ไม่พบ)."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM expenses WHERE id = %s AND chat_id = %s",
+            (expense_id, int(chat_id)),
+        )
+        conn.commit()
+        return cur.rowcount
+
+
+def delete_last_expense(chat_id: int | str) -> tuple[Decimal, str] | None:
+    """ลบรายการล่าสุดของ chat_id. คืน (amount, note) ที่ลบ หรือ None ถ้าไม่มี."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            DELETE FROM expenses
+            WHERE id = (
+                SELECT id FROM expenses WHERE chat_id = %s ORDER BY id DESC LIMIT 1
+            )
+            RETURNING amount, note
+            """,
+            (int(chat_id),),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        return row
 
 
 def monthly_summary(chat_id: int | str) -> tuple[int, Decimal, int, list[tuple[str, Decimal]]]:
