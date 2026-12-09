@@ -77,12 +77,13 @@ pytest.ini              pythonpath = .
 - เขียน `docker-compose.yml` ที่อ่านค่าจาก `env_file: .env` และตั้ง `restart: unless-stopped`
 - ต้องติดตั้ง Docker Desktop ก่อน (ถามผู้ใช้ก่อน)
 
-### ขั้นที่ 2: GitHub + CI/CD
-- สร้าง repo บน GitHub แล้ว push โค้ด
-- workflow `ci.yml`: รัน lint (ruff) และ pytest ทุกครั้งที่ push
-- workflow `notify.yml`: ตั้ง cron ส่งรายงานทุกเช้า 07:00 เวลาไทย (= `0 0 * * *` UTC) เก็บ token และ chat id ใน GitHub Secrets
-  → **ขั้นนี้ทำให้ผู้ใช้ได้ใช้บอทจริงโดยไม่ต้องเปิดแล็ปท็อป**
-- build Docker image แล้ว push ขึ้น GHCR และ scan ด้วย Trivy
+### ขั้นที่ 2: GitHub + CI/CD — ✅ ส่วนแจ้งเตือนเช้าเสร็จแล้ว (2026-12-09)
+- ✅ repo: **https://github.com/diszszs/MisterTurboBot** (public) — push `main` แล้ว
+- ✅ `ci.yml`: lint (ruff) + pytest ทุกครั้งที่ push/PR → รันผ่าน (success)
+- ✅ `notify.yml`: cron `0 0 * * *` UTC = 07:00 ไทย + `workflow_dispatch` → ทดสอบด้วยมือผ่าน บอทเด้งรายงานจาก cloud จริง
+- ✅ Secrets ตั้งแล้ว: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (ตั้งด้วย `gh secret set --body` ระวัง pipe ใน PS 5.1 เติม newline ทำให้ token พัง → ได้ 404 Not Found)
+- ⚠️ หมายเหตุ cron ของ GitHub: อาจดีเลย์ไม่กี่นาที และถ้า repo **ไม่มี activity 60 วัน** scheduled workflow จะถูกปิดอัตโนมัติ (push อะไรสักอย่างเป็นระยะ หรือย้ายไป cloud ในขั้นที่ 3)
+- ⬜ ยังไม่ทำ: build Docker image → push GHCR + scan ด้วย Trivy (รอหลังทำขั้นที่ 1 Docker)
 
 ### ขั้นที่ 3: Cloud
 - สร้าง VM ฟรีด้วย Terraform (Oracle Cloud Always Free หรือ GCP e2-micro) และให้ผู้ใช้ตั้ง budget alert
