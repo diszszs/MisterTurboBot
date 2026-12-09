@@ -23,6 +23,7 @@ HELP = (
 def handle(cfg, tg: TelegramClient, message: dict) -> None:
     chat_id = message["chat"]["id"]
     text = (message.get("text") or "").strip().split("@")[0]  # "/weather@MyBot" -> "/weather"
+    log.info("Received %r from chat %s", text, chat_id)
 
     if text == "/start":
         tg.send_message(chat_id, f"{HELP}\n\n🆔 Chat ID ของคุณคือ: {chat_id}\n(นำไปใส่ใน TELEGRAM_CHAT_ID ในไฟล์ .env)")

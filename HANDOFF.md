@@ -72,10 +72,13 @@ pytest.ini              pythonpath = .
 5. ⬜ รัน `python main.py` → พิมพ์ `/start` ในบอท → นำ Chat ID ใส่ `.env` → ทดสอบ `/weather` และ `python notify.py`
 6. ✅ `git init` + commit แรก (ตรวจแล้วว่า `.env` ไม่ถูก commit)
 
-### ขั้นที่ 1: Docker
-- เขียน `Dockerfile` (ใช้ `python:3.12-slim`, รันด้วย user ที่ไม่ใช่ root) และ `.dockerignore` (ใส่ `.env`)
-- เขียน `docker-compose.yml` ที่อ่านค่าจาก `env_file: .env` และตั้ง `restart: unless-stopped`
-- ต้องติดตั้ง Docker Desktop ก่อน (ถามผู้ใช้ก่อน)
+### ขั้นที่ 1: Docker — ✅ เสร็จแล้ว (2026-12-09)
+- ✅ `Dockerfile` (python:3.12-slim, deps cache ก่อน copy โค้ด, รันด้วย non-root `appuser`, CMD = `python main.py`)
+- ✅ `.dockerignore` (กัน `.env` + ไฟล์ dev เข้า image)
+- ✅ `docker-compose.yml` (`env_file: .env`, `restart: unless-stopped`)
+- ✅ ติดตั้ง Docker Desktop 4.102 (winget) — WSL2 มีอยู่แล้ว / `docker compose build` + `up -d` ผ่าน / บอทตอบ `/weather` จาก container จริง
+- ⚠️ เกร็ด: terminal ที่เปิดก่อนลง Docker ต้องเติม PATH เอง `$env:PATH = "C:\Program Files\Docker\Docker\resources\bin;" + $env:PATH` ไม่งั้นหา `docker-credential-desktop` ไม่เจอตอน build (เปิด terminal ใหม่ก็หาย)
+- หมายเหตุ: container นี้รันบน**แล็ปท็อป** จึงตอบแชตได้เฉพาะตอนเปิดเครื่อง + Docker Desktop → อยากให้ตอบ 24 ชม. ต้องขึ้น cloud (ขั้นที่ 3)
 
 ### ขั้นที่ 2: GitHub + CI/CD — ✅ ส่วนแจ้งเตือนเช้าเสร็จแล้ว (2026-12-09)
 - ✅ repo: **https://github.com/diszszs/MisterTurboBot** (public) — push `main` แล้ว
