@@ -1,32 +1,7 @@
-# docker compose: รันบอท + ฐานข้อมูล PostgreSQL ด้วยคำสั่งเดียว
+# docker compose: รันบอท (ฐานข้อมูลอยู่บน Neon cloud แล้ว ไม่ต้องมี db container)
 services:
   bot:
     build: .
     container_name: misterturbo-bot
-    env_file: .env            # โหลด TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID ฯลฯ จาก .env
-    environment:
-      # บอทเชื่อม DB ผ่านชื่อ service "db" ในเครือข่ายของ compose
-      DATABASE_URL: postgresql://turbo:${POSTGRES_PASSWORD:-turbo}@db:5432/turbo
-    depends_on:
-      db:
-        condition: service_healthy   # รอ DB พร้อมก่อนค่อยสตาร์ทบอท
-    restart: unless-stopped
-
-  db:
-    image: postgres:16-alpine
-    container_name: misterturbo-db
-    environment:
-      POSTGRES_USER: turbo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-turbo}
-      POSTGRES_DB: turbo
-    volumes:
-      - pgdata:/var/lib/postgresql/data   # เก็บข้อมูลถาวร แม้ลบ container ก็ไม่หาย
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U turbo -d turbo"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
-volumes:
-  pgdata:
+    env_file: .env            # โหลด TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DATABASE_URL (Neon) จาก .env
+    restart: unless-stopped   # รีสตาร์ทเองเสมอ ยกเว้นเราสั่งหยุดเอง

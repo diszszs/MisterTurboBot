@@ -88,9 +88,15 @@ pytest.ini              pythonpath = .
 - ⚠️ หมายเหตุ cron ของ GitHub: อาจดีเลย์ไม่กี่นาที และถ้า repo **ไม่มี activity 60 วัน** scheduled workflow จะถูกปิดอัตโนมัติ (push อะไรสักอย่างเป็นระยะ หรือย้ายไป cloud ในขั้นที่ 3)
 - ⬜ ยังไม่ทำ: build Docker image → push GHCR + scan ด้วย Trivy (รอหลังทำขั้นที่ 1 Docker)
 
-### ขั้นที่ 3: Cloud
-- สร้าง VM ฟรีด้วย Terraform (Oracle Cloud Always Free หรือ GCP e2-micro) และให้ผู้ใช้ตั้ง budget alert
-- deploy container ขึ้น VM อัตโนมัติจาก GitHub Actions
+### ขั้นที่ 3: Cloud — 🚧 กำลังทำ (แนวทาง Hybrid เพราะผู้ใช้ไม่ผูกบัตร)
+ผู้ใช้**ไม่ต้องการผูกบัตร** → VM ฟรี (Oracle/GCP/AWS) ใช้ไม่ได้ทุกเจ้า เลยเปลี่ยนเป็น **Hybrid ฟรี 100% ไม่ใช้บัตร**:
+- ✅ **ฐานข้อมูลย้ายขึ้น Neon** (serverless Postgres ฟรี ไม่ใช้บัตร, region Singapore) — host `ep-green-union-...ap-southeast-1.aws.neon.tech`
+  - `docker-compose.yml` ตัด local `db` service ออก เหลือ `bot` เดี่ยว อ่าน `DATABASE_URL` (Neon) จาก `.env`
+  - ตั้ง GitHub Secret `DATABASE_URL` แล้ว (ให้ GitHub Actions ต่อ Neon ได้)
+  - Neon จะ sleep เมื่อ idle แล้วตื่นตอนมี query → โค้ด `_connect()` มี retry รองรับ
+- ⬜ **ถัดไป:** ฟีเจอร์ reminders เป็น GitHub Actions cron ที่เช็ก Neon ทุก N นาที แล้วยิงเตือน (ทำงาน 24ชม. โดยไม่ต้องเปิดแล็ปท็อป)
+- ⬜ (ทางเลือกอนาคต) ถ้ายอมผูกบัตร/ใช้ virtual debit ค่อยทำ Terraform + VM จริงเพื่อโชว์พอร์ต IaC
+- หมายเหตุ: บอทโต้ตอบ (`/expense` ฯลฯ) ยังรันบนแล็ปท็อปผ่าน Docker — แต่ตอนนี้ข้อมูลอยู่บน cloud แล้ว ย้าย host เมื่อไรก็ไม่หาย
 
 ### ขั้นที่ 4–5: Kubernetes และ Monitoring
 - รันบน kind/minikube ด้วย Helm chart แล้วลองใช้ Argo CD
