@@ -160,13 +160,17 @@ def list_reminders(chat_id: int | str, limit: int = 20) -> list:
 
 
 def month_reminders(chat_id: int | str, year: int, month: int) -> list:
-    """นัดทั้งหมดของเดือนนั้น (ตามเวลาไทย) ไม่ว่าจะส่งแล้วหรือยัง — ใช้วาดปฏิทิน."""
+    """นัดที่ยังรออยู่ (ยังไม่ถูกส่ง) ของเดือนนั้นตามเวลาไทย — ใช้วาดปฏิทิน.
+
+    กรอง sent = FALSE เพื่อให้ตรงกับ /reminds (พอเตือนถูกส่งแล้วก็หายจากปฏิทินด้วย).
+    """
     with _connect() as conn, conn.cursor() as cur:
         cur.execute(
             """
             SELECT remind_at, message
             FROM reminders
             WHERE chat_id = %s
+              AND sent = FALSE
               AND EXTRACT(YEAR  FROM remind_at AT TIME ZONE 'Asia/Bangkok') = %s
               AND EXTRACT(MONTH FROM remind_at AT TIME ZONE 'Asia/Bangkok') = %s
             ORDER BY remind_at
