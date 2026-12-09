@@ -16,6 +16,15 @@ from bot.expenses import (
     parse_expense,
     parse_id,
 )
+from bot.reminders import (
+    add_reminder,
+    delete_reminder,
+    format_reminder_list,
+    list_reminders,
+    parse_remind,
+    thai_time,
+)
+from bot.reminders import init_db as init_reminders_db
 from bot.telegram import TelegramClient
 from bot.weather import get_report
 
@@ -33,10 +42,21 @@ HELP = (
     "/delete <id> – ลบรายการที่พิมพ์ผิด\n"
     "/undo – ลบรายการล่าสุด (เผื่อเพิ่งพิมพ์ผิด)\n"
     "/summary – สรุปรายจ่ายเดือนนี้\n"
+    "\n"
+    "/remind <เวลา> <ข้อความ> – ตั้งเตือน (เช่น /remind 14:30 กินยา หรือ /remind 10/12 09:00 ประชุม)\n"
+    "/reminds – ดูรายการเตือนที่รออยู่\n"
+    "/delremind <id> – ลบรายการเตือน\n"
+    "\n"
     "/help – ดูคำสั่งทั้งหมด"
 )
 
 EXPENSE_USAGE = "วิธีใช้: /expense <จำนวนเงิน> <รายละเอียด>\nเช่น: /expense 120 ข้าวมันไก่"
+REMIND_USAGE = (
+    "วิธีใช้: /remind <เวลา> <ข้อความ>\n"
+    "เช่น:\n"
+    "/remind 14:30 กินยา  (วันนี้ 14:30)\n"
+    "/remind 10/12 09:00 ประชุม  (วันที่ 10/12 เวลา 09:00)"
+)
 
 
 def handle(cfg, tg: TelegramClient, message: dict) -> None:
@@ -116,6 +136,40 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
             log.exception("summary failed")
             reply = "😢 ดึงสรุปรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
         tg.send_message(chat_id, reply)
+    elif command in ("/remind", "/เตือน"):
+        parsed = parse_remind(text)
+        if not parsed:
+            tg.send_message(chat_id, REMIND_USAGE)
+            return
+        remind_at, message = parsed
+        try:
+            add_reminder(chat_id, remind_at, message)
+            reply = f"⏰ ตั้งเตือนแล้ว: {thai_time(remind_at)} – {message}"
+        except Exception:
+            log.exception("add_reminder failed")
+            reply = "😢 ตั้งเตือนไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
+    elif command in ("/reminds", "/เตือนทั้งหมด"):
+        try:
+            reply = format_reminder_list(list_reminders(chat_id))
+        except Exception:
+            log.exception("list_reminders failed")
+            reply = "😢 ดึงรายการเตือนไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
+    elif command in ("/delremind", "/ลบเตือน"):
+        reminder_id = parse_id(text)
+        if reminder_id is None:
+            tg.send_message(chat_id, "วิธีใช้: /delremind <id>\nดู id ได้จาก /reminds")
+            return
+        try:
+            if delete_reminder(chat_id, reminder_id):
+                reply = f"🗑️ ลบรายการเตือน #{reminder_id} แล้วครับ"
+            else:
+                reply = f"ไม่พบรายการเตือน #{reminder_id} (ดู id จาก /reminds)"
+        except Exception:
+            log.exception("delete_reminder failed")
+            reply = "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     else:
         tg.send_message(chat_id, HELP)
 
@@ -125,9 +179,10 @@ def main() -> None:
     tg = TelegramClient(cfg.token)
     try:
         init_db()
+        init_reminders_db()
         log.info("Database ready.")
     except Exception:
-        log.exception("Database init failed – expense features may not work")
+        log.exception("Database init failed – expense/reminder features may not work")
     offset = None
     log.info("Bot started. Press Ctrl+C to stop.")
     while True:

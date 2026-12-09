@@ -1,32 +1,14 @@
 """บันทึกรายจ่ายลง PostgreSQL แล้วสรุปรายเดือน (ใช้ psycopg + SQL ตรง ๆ)."""
 
-import os
-import time
 from decimal import Decimal, InvalidOperation
 
-import psycopg
+from bot.db import connect as _connect
 
 # เดือนภาษาไทยไว้โชว์ตอนสรุป
 THAI_MONTHS = [
     "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
     "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 ]
-
-
-def _database_url() -> str:
-    return os.getenv("DATABASE_URL", "postgresql://turbo:turbo@db:5432/turbo")
-
-
-def _connect(retries: int = 10, delay: float = 2.0) -> psycopg.Connection:
-    """เชื่อม DB แบบลองใหม่ได้ เผื่อ container db ยังสตาร์ทไม่เสร็จ."""
-    last_err = None
-    for _ in range(retries):
-        try:
-            return psycopg.connect(_database_url())
-        except psycopg.OperationalError as e:  # db ยังไม่พร้อม
-            last_err = e
-            time.sleep(delay)
-    raise last_err
 
 
 def init_db() -> None:

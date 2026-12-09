@@ -4,4 +4,6 @@ services:
     build: .
     container_name: misterturbo-bot
     env_file: .env            # โหลด TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DATABASE_URL (Neon) จาก .env
+    environment:
+      TZ: Asia/Bangkok        # ให้ log ของบอทแสดงเวลาไทย
     restart: unless-stopped   # รีสตาร์ทเองเสมอ ยกเว้นเราสั่งหยุดเอง
