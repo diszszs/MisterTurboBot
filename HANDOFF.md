@@ -47,27 +47,30 @@ pytest.ini              pythonpath = .
 
 **ตรวจสอบแล้ว:** เรียก API ของ Open-Meteo จริงแล้ว ชื่อข้อมูลทุกตัวตรงกับที่โค้ดใช้
 
+**✅ ตรวจแล้ว (2026-12-09):**
+- ติดตั้ง Python 3.12.10 ด้วย winget, สร้าง `.venv`, `pip install -r requirements-dev.txt` สำเร็จ
+- `pytest` ผ่านครบ 4/4
+- รัน `get_report()` ยิง Open-Meteo จริง ได้รายงานอากาศ+PM2.5 ของภูเก็ตถูกต้อง
+- `git init` + commit แรกแล้ว (`.env` ไม่ถูก commit)
+
 **⚠️ ยังไม่ได้ตรวจ:**
-- ยังไม่เคยรันโค้ดและ tests เลย เพราะเครื่องยังไม่มี Python
-- ยังไม่เคยทดสอบกับ Telegram จริง
+- ยังไม่เคยทดสอบกับ Telegram จริง (รอผู้ใช้สร้างบอทกับ BotFather + ใส่ token ใน `.env`)
 
 ## 🖥️ สภาพเครื่องตอนนี้
 - ✅ Git 2.54, VS Code 1.127, winget
-- ❌ **ยังไม่มี Python** (`python` เปิด Microsoft Store แทน)
+- ✅ **Python 3.12.10** ที่ `C:\Users\diszszs\AppData\Local\Programs\Python\Python312\python.exe` (ต้องเปิด terminal ใหม่ PATH ถึงอัปเดต)
+- ✅ `.venv` พร้อมใช้ + `git init` แล้ว (branch `main`)
 - ❌ **ยังไม่มี Docker**
-- ยังไม่ได้ `git init`
 
 ## 🚀 ขั้นต่อไป (ทำตามลำดับ)
 
-### ขั้นที่ 0: ให้บอทรันบนเครื่องได้ ← **เริ่มตรงนี้**
-1. ติดตั้ง Python (ถามผู้ใช้ก่อน): `winget install -e --id Python.Python.3.12` แล้วเปิด terminal ใหม่
-2. สร้าง venv และติดตั้ง dependencies:
-   `python -m venv .venv` → `.\.venv\Scripts\Activate.ps1` → `pip install -r requirements-dev.txt`
-   ถ้าติด execution policy ให้ใช้ `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (ถามผู้ใช้ก่อน)
-3. รัน `pytest` แล้วแก้ถ้ามีอะไรไม่ผ่าน
-4. ผู้ใช้สร้างบอทกับ `@BotFather` แล้วคัดลอก `.env.example` เป็น `.env` และใส่ token **เอง**
-5. รัน `python main.py` → ผู้ใช้พิมพ์ `/start` ในบอท → นำ Chat ID ไปใส่ใน `.env` → ทดสอบ `/weather` และ `python notify.py`
-6. `git init` แล้ว commit แรก (เช็กก่อนว่า `.env` ไม่ถูก commit)
+### ขั้นที่ 0: ให้บอทรันบนเครื่องได้ — ✅ เกือบเสร็จ (เหลือผู้ใช้ต่อ Telegram)
+1. ✅ ติดตั้ง Python 3.12.10 (winget)
+2. ✅ สร้าง venv + ติดตั้ง dependencies
+3. ✅ `pytest` ผ่าน 4/4
+4. ⬜ **ผู้ใช้**สร้างบอทกับ `@BotFather` → คัดลอก `.env.example` เป็น `.env` → ใส่ token **เอง**
+5. ⬜ รัน `python main.py` → พิมพ์ `/start` ในบอท → นำ Chat ID ใส่ `.env` → ทดสอบ `/weather` และ `python notify.py`
+6. ✅ `git init` + commit แรก (ตรวจแล้วว่า `.env` ไม่ถูก commit)
 
 ### ขั้นที่ 1: Docker
 - เขียน `Dockerfile` (ใช้ `python:3.12-slim`, รันด้วย user ที่ไม่ใช่ root) และ `.dockerignore` (ใส่ `.env`)
@@ -89,7 +92,15 @@ pytest.ini              pythonpath = .
 - รันบน kind/minikube ด้วย Helm chart แล้วลองใช้ Argo CD
 - เพิ่ม Prometheus metrics, Grafana dashboard และ alert เมื่อบอทล่ม
 
-## 💡 ไอเดียฟีเจอร์ในอนาคต (เพิ่มในบอทตัวเดียวกัน)
-- บันทึกรายรับรายจ่ายผ่านแชต (ต้องใช้ฐานข้อมูล เช่น PostgreSQL)
+## 🎯 ฟีเจอร์ที่ผู้ใช้อยากได้ (ยืนยันแล้ว 2026-12-09) — บอท Turbo ตัวเดียวทำทั้งหมด
+บอทนี้จะเป็น "ผู้ช่วยส่วนตัว" ไม่ใช่แค่บอทอากาศ ผู้ใช้อยากได้ 4 อย่าง:
+1. 🌤️ **แจ้งอากาศ + PM2.5 ทุกเช้า** — มี `notify.py` แล้ว เหลือตั้ง cron (ขั้นที่ 2 GitHub Actions)
+2. 💸 **แจ้งรายจ่ายประจำเดือน** — บันทึกรายจ่ายผ่านแชต + สรุปสิ้นเดือน → ต้องมีฐานข้อมูล (PostgreSQL = ได้เรียน stateful container พอดี)
+3. ✅ **เตือนเรื่องที่ต้องทำ (reminders)** — เก็บรายการ + เวลา แล้วเช็กตาม schedule → ต้องมีฐานข้อมูล + job ที่รันเป็นระยะ
+4. 🛒 **แจ้งเตือนเมื่อสินค้าที่อยากซื้อลดราคา** — เก็บลิงก์/ราคาเป้าหมาย + ดึงราคามาเทียบตาม schedule → ต้องมีฐานข้อมูล + ตัวดึงราคา
+
+**แนวทางสถาปัตยกรรม:** ฟีเจอร์ 2–4 ต้องเก็บ state → ตรงนี้คือจุดที่ **PostgreSQL** เข้ามา (สอดคล้อง DevOps roadmap: อีก container หนึ่ง, มี volume, backup) และต้องมี "scheduled job" (เริ่มจาก GitHub Actions cron → ภายหลังเป็น CronJob บน Kubernetes) แยกโค้ดเป็น handler ต่อคำสั่ง (`/expense`, `/remind`, `/watch`) เพื่อให้เพิ่มทีละตัวได้
+
+## 💡 ไอเดียเสริมอื่น ๆ
 - แจ้งเตือนเมื่อเว็บไซต์ล่ม (uptime monitor)
 - เพิ่มการส่งข้อความผ่าน LINE (แยกส่วน "ส่งข้อความ" ออกมาเป็น interface)
