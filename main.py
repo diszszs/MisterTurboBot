@@ -54,12 +54,16 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
         log.info("Ignored message from unknown chat %s", chat_id)
         return
 
+    # แต่ละ handler คำนวณข้อความตอบ (reply) ก่อน แล้วค่อยส่งทีเดียวตอนท้าย
+    # การ try/except จะครอบเฉพาะงาน DB/เน็ตของคำสั่งนั้น ไม่ครอบการส่งข้อความ
+    # เพื่อไม่ให้ "ส่งข้อความพลาด" ถูกเข้าใจผิดว่าเป็น "DB มีปัญหา"
     if command in ("/weather", "/อากาศ"):
         try:
-            tg.send_message(chat_id, get_report(cfg.city, cfg.lat, cfg.lon))
+            reply = get_report(cfg.city, cfg.lat, cfg.lon)
         except Exception:
             log.exception("Weather fetch failed")
-            tg.send_message(chat_id, "😢 ดึงข้อมูลสภาพอากาศไม่สำเร็จ ลองใหม่อีกครั้งนะครับ")
+            reply = "😢 ดึงข้อมูลสภาพอากาศไม่สำเร็จ ลองใหม่อีกครั้งนะครับ"
+        tg.send_message(chat_id, reply)
     elif command in ("/expense", "/จ่าย"):
         parsed = parse_expense(text)
         if not parsed:
@@ -68,16 +72,18 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
         amount, note = parsed
         try:
             add_expense(chat_id, amount, note)
-            tg.send_message(chat_id, f"✅ บันทึกแล้ว: {amount:,.2f} บาท – {note}")
+            reply = f"✅ บันทึกแล้ว: {amount:,.2f} บาท – {note}"
         except Exception:
             log.exception("add_expense failed")
-            tg.send_message(chat_id, "😢 บันทึกรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+            reply = "😢 บันทึกรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     elif command in ("/list", "/รายการ"):
         try:
-            tg.send_message(chat_id, format_list(list_expenses(chat_id)))
+            reply = format_list(list_expenses(chat_id))
         except Exception:
             log.exception("list_expenses failed")
-            tg.send_message(chat_id, "😢 ดึงรายการไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+            reply = "😢 ดึงรายการไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     elif command in ("/delete", "/ลบ"):
         expense_id = parse_id(text)
         if expense_id is None:
@@ -85,31 +91,31 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
             return
         try:
             deleted = delete_expense(chat_id, expense_id)
-            if deleted:
-                tg.send_message(chat_id, f"🗑️ ลบรายการ #{expense_id} แล้วครับ")
-            else:
-                tg.send_message(chat_id, f"ไม่พบรายการ #{expense_id} (ดู id จาก /list)")
+            reply = f"🗑️ ลบรายการ #{expense_id} แล้วครับ" if deleted else f"ไม่พบรายการ #{expense_id} (ดู id จาก /list)"
         except Exception:
             log.exception("delete_expense failed")
-            tg.send_message(chat_id, "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+            reply = "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     elif command in ("/undo", "/แก้"):
         try:
             row = delete_last_expense(chat_id)
             if row:
                 amount, note = row
-                tg.send_message(chat_id, f"↩️ ลบรายการล่าสุดแล้ว: {amount:,.2f} บาท – {note}\nพิมพ์ใหม่ได้เลยครับ")
+                reply = f"↩️ ลบรายการล่าสุดแล้ว: {amount:,.2f} บาท – {note}\nพิมพ์ใหม่ได้เลยครับ"
             else:
-                tg.send_message(chat_id, "ยังไม่มีรายการให้ลบครับ")
+                reply = "ยังไม่มีรายการให้ลบครับ"
         except Exception:
             log.exception("delete_last_expense failed")
-            tg.send_message(chat_id, "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+            reply = "😢 ลบไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     elif command in ("/summary", "/สรุป"):
         try:
             month, total, count, rows = monthly_summary(chat_id)
-            tg.send_message(chat_id, format_summary(month, total, count, rows))
+            reply = format_summary(month, total, count, rows)
         except Exception:
             log.exception("summary failed")
-            tg.send_message(chat_id, "😢 ดึงสรุปรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+            reply = "😢 ดึงสรุปรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)"
+        tg.send_message(chat_id, reply)
     else:
         tg.send_message(chat_id, HELP)
 
