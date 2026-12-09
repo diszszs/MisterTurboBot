@@ -1,0 +1,9 @@
+# การตั้งค่า ruff (linter + formatter สำหรับ Python ที่เร็วมาก)
+line-length = 120
+target-version = "py312"
+
+[lint]
+# E,F = pyflakes/pycodestyle, I = จัดเรียง import, UP = ใช้ syntax ใหม่, B = หา bug ทั่วไป
+select = ["E", "F", "I", "UP", "B"]
+
+exclude = [".venv"]

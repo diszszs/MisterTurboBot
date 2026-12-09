@@ -1,0 +1,33 @@
+name: Morning weather
+
+# ส่งรายงานอากาศ + PM2.5 เข้าบอท Telegram ทุกเช้า โดยไม่ต้องเปิดแล็ปท็อป
+on:
+  schedule:
+    # GitHub Actions ใช้เวลา UTC เสมอ: 00:00 UTC = 07:00 เวลาไทย (UTC+7)
+    - cron: "0 0 * * *"
+  # ปุ่มกดรันเองใน GitHub (Actions > Morning weather > Run workflow) ไว้ทดสอบ
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # ตำแหน่ง default ในโค้ดคือภูเก็ตอยู่แล้ว แก้ได้ที่นี่ถ้าต้องการ
+          CITY_NAME: "ภูเก็ต"
+          LAT: "7.8804"
+          LON: "98.3923"
+        run: python notify.py
