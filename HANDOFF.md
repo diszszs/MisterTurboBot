@@ -98,12 +98,20 @@ pytest.ini              pythonpath = .
 
 ## 🎯 ฟีเจอร์ที่ผู้ใช้อยากได้ (ยืนยันแล้ว 2026-12-09) — บอท Turbo ตัวเดียวทำทั้งหมด
 บอทนี้จะเป็น "ผู้ช่วยส่วนตัว" ไม่ใช่แค่บอทอากาศ ผู้ใช้อยากได้ 4 อย่าง:
-1. 🌤️ **แจ้งอากาศ + PM2.5 ทุกเช้า** — มี `notify.py` แล้ว เหลือตั้ง cron (ขั้นที่ 2 GitHub Actions)
-2. 💸 **แจ้งรายจ่ายประจำเดือน** — บันทึกรายจ่ายผ่านแชต + สรุปสิ้นเดือน → ต้องมีฐานข้อมูล (PostgreSQL = ได้เรียน stateful container พอดี)
-3. ✅ **เตือนเรื่องที่ต้องทำ (reminders)** — เก็บรายการ + เวลา แล้วเช็กตาม schedule → ต้องมีฐานข้อมูล + job ที่รันเป็นระยะ
-4. 🛒 **แจ้งเตือนเมื่อสินค้าที่อยากซื้อลดราคา** — เก็บลิงก์/ราคาเป้าหมาย + ดึงราคามาเทียบตาม schedule → ต้องมีฐานข้อมูล + ตัวดึงราคา
+1. 🌤️ **แจ้งอากาศ + PM2.5 ทุกเช้า** — ✅ เสร็จ (GitHub Actions cron)
+2. 💸 **แจ้งรายจ่ายประจำเดือน** — ✅ เสร็จ (2026-12-09): `/expense <เงิน> <หมวด>` บันทึกลง PostgreSQL, `/summary` สรุปเดือนปัจจุบัน (รวม + 5 อันดับตามหมวด) ดู `bot/expenses.py`
+3. ✅ **เตือนเรื่องที่ต้องทำ (reminders)** — ⬜ ยังไม่ทำ: เก็บรายการ + เวลา แล้วเช็กตาม schedule → ต้องมี scheduler
+4. 🛒 **แจ้งเตือนเมื่อสินค้าที่อยากซื้อลดราคา** — ⬜ ยังไม่ทำ: เก็บลิงก์/ราคาเป้าหมาย + ดึงราคามาเทียบตาม schedule
 
 **แนวทางสถาปัตยกรรม:** ฟีเจอร์ 2–4 ต้องเก็บ state → ตรงนี้คือจุดที่ **PostgreSQL** เข้ามา (สอดคล้อง DevOps roadmap: อีก container หนึ่ง, มี volume, backup) และต้องมี "scheduled job" (เริ่มจาก GitHub Actions cron → ภายหลังเป็น CronJob บน Kubernetes) แยกโค้ดเป็น handler ต่อคำสั่ง (`/expense`, `/remind`, `/watch`) เพื่อให้เพิ่มทีละตัวได้
+
+**✅ PostgreSQL เข้าโปรเจกต์แล้ว (2026-12-09):**
+- `docker-compose.yml` เพิ่ม service `db` (postgres:16-alpine, volume `pgdata`, healthcheck, bot `depends_on: db healthy`)
+- `bot/expenses.py` ใช้ `psycopg[binary]` + SQL ตรง ๆ: `init_db()` (สร้างตาราง), `add_expense()`, `monthly_summary()`, และ helper บริสุทธิ์ `parse_expense()`/`format_summary()` (เทสต์ได้โดยไม่ต้องต่อ DB)
+- `config.py` อ่าน `DATABASE_URL` (default `postgresql://turbo:turbo@db:5432/turbo` ตรงกับ compose)
+- `main.py` เรียก `init_db()` ตอนเริ่ม + handler `/expense`, `/summary`
+- tests เพิ่ม `tests/test_expenses.py` (รวมทั้งหมด 12 ผ่าน), CI ไม่ต้องมี DB จริงเพราะเทสต์เฉพาะ pure functions
+- ⚠️ รัน local ต้องรันผ่าน `docker compose` (บอทต่อ DB ผ่านชื่อ host `db`) — จะรัน `python main.py` บน host ตรง ๆ ต้องตั้ง `DATABASE_URL` ชี้ localhost เอง
 
 ## 💡 ไอเดียเสริมอื่น ๆ
 - แจ้งเตือนเมื่อเว็บไซต์ล่ม (uptime monitor)

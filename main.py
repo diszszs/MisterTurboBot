@@ -4,6 +4,7 @@ import logging
 import time
 
 from bot.config import load_config
+from bot.expenses import add_expense, format_summary, init_db, monthly_summary, parse_expense
 from bot.telegram import TelegramClient
 from bot.weather import get_report
 
@@ -13,19 +14,24 @@ logging.getLogger("urllib3").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
 HELP = (
-    "สวัสดีครับ 👋 ผมคือบอทแจ้งสภาพอากาศ\n\n"
+    "สวัสดีครับ 👋 ผมคือ MisterTurboBot ผู้ช่วยส่วนตัวของคุณ\n\n"
     "คำสั่งที่ใช้ได้:\n"
     "/weather – ดูสภาพอากาศและค่าฝุ่นตอนนี้\n"
+    "/expense <เงิน> <รายละเอียด> – บันทึกรายจ่าย (เช่น /expense 120 ข้าวมันไก่)\n"
+    "/summary – สรุปรายจ่ายเดือนนี้\n"
     "/help – ดูคำสั่งทั้งหมด"
 )
+
+EXPENSE_USAGE = "วิธีใช้: /expense <จำนวนเงิน> <รายละเอียด>\nเช่น: /expense 120 ข้าวมันไก่"
 
 
 def handle(cfg, tg: TelegramClient, message: dict) -> None:
     chat_id = message["chat"]["id"]
-    text = (message.get("text") or "").strip().split("@")[0]  # "/weather@MyBot" -> "/weather"
-    log.info("Received %r from chat %s", text, chat_id)
+    text = (message.get("text") or "").strip()
+    command = text.split()[0].split("@")[0] if text else ""  # "/weather@MyBot 1" -> "/weather"
+    log.info("Received %r from chat %s", command, chat_id)
 
-    if text == "/start":
+    if command == "/start":
         tg.send_message(chat_id, f"{HELP}\n\n🆔 Chat ID ของคุณคือ: {chat_id}\n(นำไปใส่ใน TELEGRAM_CHAT_ID ในไฟล์ .env)")
         return
 
@@ -34,12 +40,31 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
         log.info("Ignored message from unknown chat %s", chat_id)
         return
 
-    if text in ("/weather", "/อากาศ"):
+    if command in ("/weather", "/อากาศ"):
         try:
             tg.send_message(chat_id, get_report(cfg.city, cfg.lat, cfg.lon))
         except Exception:
             log.exception("Weather fetch failed")
             tg.send_message(chat_id, "😢 ดึงข้อมูลสภาพอากาศไม่สำเร็จ ลองใหม่อีกครั้งนะครับ")
+    elif command in ("/expense", "/จ่าย"):
+        parsed = parse_expense(text)
+        if not parsed:
+            tg.send_message(chat_id, EXPENSE_USAGE)
+            return
+        amount, note = parsed
+        try:
+            add_expense(chat_id, amount, note)
+            tg.send_message(chat_id, f"✅ บันทึกแล้ว: {amount:,.2f} บาท – {note}")
+        except Exception:
+            log.exception("add_expense failed")
+            tg.send_message(chat_id, "😢 บันทึกรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
+    elif command in ("/summary", "/สรุป"):
+        try:
+            month, total, count, rows = monthly_summary(chat_id)
+            tg.send_message(chat_id, format_summary(month, total, count, rows))
+        except Exception:
+            log.exception("summary failed")
+            tg.send_message(chat_id, "😢 ดึงสรุปรายจ่ายไม่สำเร็จ (ฐานข้อมูลมีปัญหา)")
     else:
         tg.send_message(chat_id, HELP)
 
@@ -47,6 +72,11 @@ def handle(cfg, tg: TelegramClient, message: dict) -> None:
 def main() -> None:
     cfg = load_config()
     tg = TelegramClient(cfg.token)
+    try:
+        init_db()
+        log.info("Database ready.")
+    except Exception:
+        log.exception("Database init failed – expense features may not work")
     offset = None
     log.info("Bot started. Press Ctrl+C to stop.")
     while True:
