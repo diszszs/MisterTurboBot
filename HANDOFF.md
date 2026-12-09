@@ -1,0 +1,95 @@
+# 📋 HANDOFF: Weather & PM2.5 Telegram Bot (โปรเจกต์ฝึก DevOps)
+
+> **ถึง Claude ในแชตใหม่:** อ่านไฟล์นี้ให้จบก่อนเริ่มทำงาน แล้วทำงานต่อจากหัวข้อ "ขั้นต่อไป"
+> อัปเดตล่าสุด: 2026-12-09
+
+---
+
+## 👤 เกี่ยวกับผู้ใช้
+- กำลังจะไปฝึกงานตำแหน่ง **DevOps** และทำโปรเจกต์นี้เพื่อเตรียมตัวและใช้เป็นพอร์ต
+- **ตอบเป็นภาษาไทยเสมอ** ส่วนคำศัพท์เทคนิค คำสั่ง และโค้ด ใช้ภาษาอังกฤษได้
+- ใช้ **Windows 11** และ PowerShell
+- อยากได้โปรเจกต์ที่**ใช้งานได้จริงในชีวิตประจำวัน** ไม่ใช่แค่โปรเจกต์ตัวอย่าง
+- ⚠️ **อย่าขอ Telegram bot token จากผู้ใช้:** ให้ผู้ใช้ใส่ token ในไฟล์ `.env` บนเครื่องเอง
+
+## 🎯 เป้าหมายของโปรเจกต์
+สร้างบอท Telegram ส่วนตัวที่แจ้งสภาพอากาศและค่าฝุ่น PM2.5 เป็นภาษาไทย แล้วค่อย ๆ เพิ่มเครื่องมือ DevOps ทีละขั้น:
+
+**Python → Docker → CI/CD (GitHub Actions) → Cloud (Terraform) → Kubernetes → Monitoring (Prometheus/Grafana)**
+
+## 🧭 สิ่งที่ตัดสินใจไปแล้ว (และเหตุผล)
+| เรื่อง | เลือก | เหตุผล |
+|---|---|---|
+| แพลตฟอร์มแชต | **Telegram** (ไม่ใช่ LINE) | ฟรีไม่จำกัดข้อความ ใช้ polling ได้โดยไม่ต้องมี URL สาธารณะ ส่วน LINE ฟรีแค่ประมาณ 300 push ต่อเดือน และต้องมี webhook HTTPS (LINE Notify ปิดไปแล้วตั้งแต่ปี 2025) |
+| แหล่งข้อมูลอากาศ | **Open-Meteo** | ฟรี ไม่ต้องสมัคร ไม่ต้องใช้ API key มีข้อมูลทั้งอากาศและ PM2.5 |
+| การเรียก Telegram | ใช้ **`requests` ตรง ๆ** ไม่ใช้ python-telegram-bot | ได้เห็นว่า HTTP API ทำงานอย่างไร และมี dependency น้อย |
+| ระดับ PM2.5 | เกณฑ์**กรมควบคุมมลพิษ (ปี 2023)** | 0–15 ดีมาก / 15–25 ดี / 25–37.5 ปานกลาง / 37.5–75 เริ่มมีผลกระทบ / >75 มีผลกระทบ |
+| ที่รันบอท | **แล็ปท็อปก่อน** → GitHub Actions ส่งแจ้งเตือนตอนเช้า → Cloud VM ฟรีเมื่ออยากให้ตอบแชตได้ 24 ชั่วโมง | ได้ใช้งานจริงเร็ว และเรียน DevOps ทีละขั้น |
+| ตำแหน่งเริ่มต้น | ภูเก็ต (7.8804, 98.3923) — ผู้ใช้อยู่ภูเก็ต | เปลี่ยนได้ด้วย `CITY_NAME`, `LAT`, `LON` ใน `.env` |
+
+## ✅ สิ่งที่ทำเสร็จแล้ว
+โครงสร้างโปรเจกต์:
+```
+bot/
+  __init__.py
+  config.py      อ่าน TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CITY_NAME, LAT, LON จาก env/.env
+  telegram.py    TelegramClient: send_message(), get_updates() (long polling)
+  weather.py     fetch_weather(), fetch_air(), pm25_level(), format_report(), get_report()
+main.py          บอทแบบโต้ตอบ: /start (แสดง Chat ID), /weather หรือ /อากาศ, /help
+                 ถ้าตั้ง TELEGRAM_CHAT_ID แล้ว บอทจะตอบเฉพาะเจ้าของ และลองเชื่อมต่อใหม่เองเมื่อเกิด error
+notify.py        ส่งรายงานครั้งเดียวไปที่ TELEGRAM_CHAT_ID แล้วจบ (ไว้ใช้กับการตั้งเวลา)
+tests/test_weather.py   pytest 4 ตัว (ระดับ PM2.5, จัดข้อความ, เตือนพกร่ม, weather code ที่ไม่รู้จัก)
+requirements.txt        requests==2.32.3, python-dotenv==1.0.1
+requirements-dev.txt    + pytest==8.3.4
+pytest.ini              pythonpath = .
+.env.example, .gitignore (.env อยู่ใน .gitignore แล้ว), README.md (ภาษาไทย)
+```
+
+**ตรวจสอบแล้ว:** เรียก API ของ Open-Meteo จริงแล้ว ชื่อข้อมูลทุกตัวตรงกับที่โค้ดใช้
+
+**⚠️ ยังไม่ได้ตรวจ:**
+- ยังไม่เคยรันโค้ดและ tests เลย เพราะเครื่องยังไม่มี Python
+- ยังไม่เคยทดสอบกับ Telegram จริง
+
+## 🖥️ สภาพเครื่องตอนนี้
+- ✅ Git 2.54, VS Code 1.127, winget
+- ❌ **ยังไม่มี Python** (`python` เปิด Microsoft Store แทน)
+- ❌ **ยังไม่มี Docker**
+- ยังไม่ได้ `git init`
+
+## 🚀 ขั้นต่อไป (ทำตามลำดับ)
+
+### ขั้นที่ 0: ให้บอทรันบนเครื่องได้ ← **เริ่มตรงนี้**
+1. ติดตั้ง Python (ถามผู้ใช้ก่อน): `winget install -e --id Python.Python.3.12` แล้วเปิด terminal ใหม่
+2. สร้าง venv และติดตั้ง dependencies:
+   `python -m venv .venv` → `.\.venv\Scripts\Activate.ps1` → `pip install -r requirements-dev.txt`
+   ถ้าติด execution policy ให้ใช้ `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (ถามผู้ใช้ก่อน)
+3. รัน `pytest` แล้วแก้ถ้ามีอะไรไม่ผ่าน
+4. ผู้ใช้สร้างบอทกับ `@BotFather` แล้วคัดลอก `.env.example` เป็น `.env` และใส่ token **เอง**
+5. รัน `python main.py` → ผู้ใช้พิมพ์ `/start` ในบอท → นำ Chat ID ไปใส่ใน `.env` → ทดสอบ `/weather` และ `python notify.py`
+6. `git init` แล้ว commit แรก (เช็กก่อนว่า `.env` ไม่ถูก commit)
+
+### ขั้นที่ 1: Docker
+- เขียน `Dockerfile` (ใช้ `python:3.12-slim`, รันด้วย user ที่ไม่ใช่ root) และ `.dockerignore` (ใส่ `.env`)
+- เขียน `docker-compose.yml` ที่อ่านค่าจาก `env_file: .env` และตั้ง `restart: unless-stopped`
+- ต้องติดตั้ง Docker Desktop ก่อน (ถามผู้ใช้ก่อน)
+
+### ขั้นที่ 2: GitHub + CI/CD
+- สร้าง repo บน GitHub แล้ว push โค้ด
+- workflow `ci.yml`: รัน lint (ruff) และ pytest ทุกครั้งที่ push
+- workflow `notify.yml`: ตั้ง cron ส่งรายงานทุกเช้า 07:00 เวลาไทย (= `0 0 * * *` UTC) เก็บ token และ chat id ใน GitHub Secrets
+  → **ขั้นนี้ทำให้ผู้ใช้ได้ใช้บอทจริงโดยไม่ต้องเปิดแล็ปท็อป**
+- build Docker image แล้ว push ขึ้น GHCR และ scan ด้วย Trivy
+
+### ขั้นที่ 3: Cloud
+- สร้าง VM ฟรีด้วย Terraform (Oracle Cloud Always Free หรือ GCP e2-micro) และให้ผู้ใช้ตั้ง budget alert
+- deploy container ขึ้น VM อัตโนมัติจาก GitHub Actions
+
+### ขั้นที่ 4–5: Kubernetes และ Monitoring
+- รันบน kind/minikube ด้วย Helm chart แล้วลองใช้ Argo CD
+- เพิ่ม Prometheus metrics, Grafana dashboard และ alert เมื่อบอทล่ม
+
+## 💡 ไอเดียฟีเจอร์ในอนาคต (เพิ่มในบอทตัวเดียวกัน)
+- บันทึกรายรับรายจ่ายผ่านแชต (ต้องใช้ฐานข้อมูล เช่น PostgreSQL)
+- แจ้งเตือนเมื่อเว็บไซต์ล่ม (uptime monitor)
+- เพิ่มการส่งข้อความผ่าน LINE (แยกส่วน "ส่งข้อความ" ออกมาเป็น interface)
