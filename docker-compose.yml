@@ -1,0 +1,7 @@
+# docker compose: รันบอทด้วยคำสั่งเดียว แล้วให้รีสตาร์ทเองเมื่อ crash หรือเปิดเครื่องใหม่
+services:
+  bot:
+    build: .
+    container_name: misterturbo-bot
+    env_file: .env            # โหลด TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID ฯลฯ จาก .env
+    restart: unless-stopped   # รีสตาร์ทเองเสมอ ยกเว้นเราสั่งหยุดเอง

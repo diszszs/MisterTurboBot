@@ -1,0 +1,18 @@
+# ห้าม copy เข้า image เด็ดขาด — มี token!
+.env
+
+# ของ Python / dev ที่ไม่ต้องใช้ใน container
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ของ git / docs / CI ที่ไม่เกี่ยวกับการรันบอท
+.git/
+.github/
+.vscode/
+tests/
+*.md
+ruff.toml
+pytest.ini
+requirements-dev.txt
